@@ -1,50 +1,43 @@
-# dante-doos: single-purpose Dante RX → Analog Out
+# Inferno AoIP — Dante RX → Analog Out (Variant B: single-purpose RX node)
 #
-# This machine receives audio from Dante (subscribed to EliteDesk-01 TX)
-# and plays it out via the built-in ALC221 3.5mm analog jack.
-#
-# Hardware:
-#   NIC:    enp1s0 (Realtek RTL8111)
-#   Audio:  Realtek ALC221 → plughw:2,0 (hw:2,0 is card 2; card 0 = snd-aloop, card 1 = HDMI)
-#   MAC:    9c:8e:99:ee:fa:06 → DEVICE_ID 9c8e99eefa060000
+# Replace ALL placeholders before deploying:
+#   YOUR_DEVICE_NAME  → friendly name shown in Dante Controller (e.g. "Living-Room-Out")
+#   YOUR_NIC          → wired NIC name (ip link show, e.g. enp1s0, eth0, eno1)
+#   YOUR_DEVICE_ID    → 16-digit hex: strip colons from MAC, append 0000
+#                       Example: MAC aa:bb:cc:dd:ee:ff → aabbccddeeff0000
+#   plughw:2,0        → your audio codec (verify with: aplay -l | grep -v HDMI | grep -v Loopback)
 #
 # Signal chain:
-#   Dante network → inferno_rx (S32_LE capture) → plughw:2,0 → ALC221 DAC → 3.5mm jack
+#   Dante network → inferno_rx (S32_LE capture) → alsaloop → plughw:N,0 → DAC → 3.5mm jack
 #
-# To check card numbers: aplay -l
+# Card number tip: with snd-aloop loaded, card order is typically:
+#   0 = Loopback, 1 = HDMI (digital only), 2 = onboard analog codec
+# Always verify: aplay -l
 
 pcm.inferno_rx {
     type inferno
 
-    # Friendly name shown in Dante Controller network view
-    NAME "dante-doos"
+    # Name shown in Dante Controller
+    NAME "YOUR_DEVICE_NAME"
 
-    # IP of the Dante/Inferno NIC (not lo, not a secondary adapter)
-    BIND_IP 192.168.1.25
+    # Your wired Dante NIC name (NOT lo, NOT a WiFi adapter)
+    BIND_IP YOUR_NIC
 
     SAMPLE_RATE 48000
 
-    # PROCESS_ID uniquely identifies this Inferno instance on the node.
-    # Only one instance here, so use 1.
+    # Unique instance ID on this node (1 for single instance)
     PROCESS_ID 1
 
-    # ALT_PORT is the base of a 4-port UDP range used by Inferno.
-    # 6000–6003 is the primary range. Ensure these are open in any firewall.
+    # UDP port range base. 6000–6003 is the standard first range.
     ALT_PORT 6000
 
-    # Pure RX: receives 2 channels from Dante, sends nothing.
+    # RX-only: receives 2 channels, transmits nothing
     RX_CHANNELS 2
     TX_CHANNELS 0
 
-    # Statime (PTP daemon) unix socket — must be running before this device opens.
+    # PTP clock socket from Statime — must be running before this device opens
     CLOCK_PATH /tmp/ptp-usrvclock
 
-    # Derived from MAC: strip colons, append 0000
-    # 9c:8e:99:ee:fa:06 → 9c8e99eefa06 → 9c8e99eefa060000
-    DEVICE_ID 9c8e99eefa060000
+    # Derived from NIC MAC: strip colons, pad to 16 hex digits with trailing zeros
+    DEVICE_ID YOUR_DEVICE_ID
 }
-
-# -----------------------------------------------------------------------
-# NOTE: No TX devices, no loopback, no spotifyd, no mixer.
-# This file replaces the full multi-device ~/.asoundrc from the AUX setup.
-# -----------------------------------------------------------------------

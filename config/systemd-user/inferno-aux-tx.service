@@ -5,11 +5,10 @@ After=statime-inferno.service
 After=default.target
 
 [Service]
-# Reads from the ALC221 analog input and sends to the Inferno AUX TX Dante device.
-# plughw:2,0 is asked for S32_LE — the plug layer converts from ALC221's native
-# S24_LE capture format. This bypasses the aux_tx_in format-bridging device.
-# -t 10000 = 10ms transfer time. Use -t 20000 if xruns occur (ALC221 capture
-# latency can be less predictable than playback).
+# Captures from onboard analog input and transmits to the Dante network.
+# plughw:N,0 handles S24_LE → S32_LE format conversion transparently.
+# Adjust plughw:2,0 to match your codec card number (aplay -l).
+# -t 10000 = 10 ms transfer time. Increase to -t 20000 if xruns occur.
 ExecStart=/usr/bin/alsaloop \
   -C plughw:2,0 \
   -P inferno_aux_tx \

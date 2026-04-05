@@ -5,10 +5,11 @@ After=statime-inferno.service
 After=default.target
 
 [Service]
-# Reads from the Inferno AUX RX device and plays to the ALC221 analog output.
-# alsaloop -t 10000 (10ms) keeps latency aligned with the Dante receive latency
-# setting. SAMPLERATE sync handles clock drift between inferno_aux_rx and ALC221.
-# plughw handles S32_LE → S24_LE format conversion transparently.
+# Reads from the Inferno AUX RX device and plays to the onboard analog output.
+# alsaloop -t 10000 (10 ms) keeps latency aligned with the Dante receive buffer.
+# SAMPLERATE sync handles clock drift between inferno_aux_rx and hardware clock.
+# plughw handles S32_LE → S24_LE conversion transparently.
+# Adjust plughw:2,0 to match your codec card number (aplay -l).
 ExecStart=/usr/bin/alsaloop \
   -C inferno_aux_rx \
   -P plughw:2,0 \

@@ -1,0 +1,18 @@
+loglevel = "info"
+
+sdo-id = 0
+domain = 0
+priority1 = 251
+virtual-system-clock = true
+virtual-system-clock-base = "monotonic_raw"
+usrvclock-export = true
+
+[[port]]
+interface = "enp1s0"   # ← replace with your wired NIC name (ip link show)
+network-mode = "ipv4"
+
+# "auto" uses hardware PTP if the NIC supports it (Intel I219-LM etc),
+# falls back to software timestamping (Realtek RTL8111 etc) automatically
+hardware-clock = "auto"
+
+protocol-version = "PTPv1"
