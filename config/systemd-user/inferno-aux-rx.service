@@ -1,0 +1,23 @@
+[Unit]
+Description=Inferno AUX RX Bridge — Dante to analog out
+Documentation=https://gitlab.com/lumifaza/inferno
+After=statime-inferno.service
+After=default.target
+
+[Service]
+# Reads from the Inferno AUX RX device and plays to the ALC221 analog output.
+# alsaloop -t 10000 (10ms) keeps latency aligned with the Dante receive latency
+# setting. SAMPLERATE sync handles clock drift between inferno_aux_rx and ALC221.
+# plughw handles S32_LE → S24_LE format conversion transparently.
+ExecStart=/usr/bin/alsaloop \
+  -C inferno_aux_rx \
+  -P plughw:2,0 \
+  -r 48000 \
+  -f S32_LE \
+  -c 2 \
+  -t 10000
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

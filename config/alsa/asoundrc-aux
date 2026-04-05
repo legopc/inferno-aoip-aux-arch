@@ -1,0 +1,130 @@
+# ~/.asoundrc additions for Inferno AoIP AUX — bidirectional analog audio
+#
+# Append these definitions to the existing ~/.asoundrc from Inferno_AoIP.
+# Do NOT replace the existing inferno_spotify / spotifyd definitions.
+#
+# Hardware: Realtek ALC221 on hw:2,0 (dante-doos)
+#   Verify with: aplay -l | grep ALC
+#   Card numbering depends on module load order — always verify with aplay -l.
+#   Capture : S24_LE, 48kHz, stereo  (S32_LE not supported by this codec)
+#   Playback: S24_LE, 48kHz, stereo
+#
+# Architecture: two separate Inferno device instances (Option B).
+#   inferno_aux_tx  — TX-only (analog-in → Dante transmitter)
+#   inferno_aux_rx  — RX-only (Dante receiver → analog-out)
+#
+# Two instances are used instead of one bidirectional instance because the
+# Inferno ALSA plugin does not support concurrent opens: a second process
+# panics with "Address already in use" when it tries to bind the same UDP
+# ports. Separate DEVICE_IDs and ALT_PORT ranges give each instance its own
+# DeviceServer with independent port bindings.
+#
+# Dante Controller will see two devices:
+#   "AUX-TX"  — transmitter (analog in to Dante)
+#   "AUX-RX"  — receiver (Dante to analog out)
+#
+# To try Option A (single bidirectional instance) instead, see the comment
+# block at the bottom of this file.
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# DEVICE_ID derivation:
+#   Spotify instance: MAC 9c:8e:99:ee:fa:06 → 9c8e99eefa060000  (last byte 00)
+#   AUX TX instance : same MAC, last byte 01 → 9c8e99eefa060001
+#   AUX RX instance : same MAC, last byte 02 → 9c8e99eefa060002
+#
+# ALT_PORT ranges (must not overlap):
+#   inferno_spotify : 6000–6003
+#   inferno_aux_tx  : 6004–6007
+#   inferno_aux_rx  : 6008–6011
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── TX instance: analog in → Dante transmitter ───────────────────────────────
+# ALSA write to this device → Inferno sends audio to the Dante network.
+# A bridge service (inferno-aux-tx.service) reads from hw:1,0 (S24_LE)
+# and writes to aux_tx_in (S32_LE) continuously.
+
+pcm.inferno_aux_tx {
+    type inferno
+    NAME "AUX-TX"
+    BIND_IP enp1s0
+    SAMPLE_RATE 48000
+    PROCESS_ID 2
+    ALT_PORT 6004
+    RX_CHANNELS 0
+    TX_CHANNELS 2
+    TX_LATENCY_NS 10000000
+    RX_LATENCY_NS 10000000
+    CLOCK_PATH /tmp/ptp-usrvclock
+    DEVICE_ID 9c8e99eefa060001
+    hint {
+        show off
+        description "Inferno AUX TX — analog in to Dante"
+    }
+}
+
+# Format bridge: S24_LE (ALC221 capture) → S32_LE (Inferno TX)
+pcm.aux_tx_in {
+    type plug
+    slave {
+        pcm "inferno_aux_tx"
+        format S32_LE
+        rate 48000
+    }
+}
+
+# ── RX instance: Dante receiver → analog out ─────────────────────────────────
+# ALSA read from this device → Inferno pulls audio from the Dante network.
+# A bridge service (inferno-aux-rx.service) reads from aux_rx_out (S32_LE)
+# and writes to hw:1,0 (S24_LE) continuously.
+
+pcm.inferno_aux_rx {
+    type inferno
+    NAME "AUX-RX"
+    BIND_IP enp1s0
+    SAMPLE_RATE 48000
+    PROCESS_ID 3
+    ALT_PORT 6008
+    RX_CHANNELS 2
+    TX_CHANNELS 0
+    TX_LATENCY_NS 10000000
+    RX_LATENCY_NS 10000000
+    CLOCK_PATH /tmp/ptp-usrvclock
+    DEVICE_ID 9c8e99eefa060002
+    hint {
+        show off
+        description "Inferno AUX RX — Dante to analog out"
+    }
+}
+
+# Format bridge: S32_LE (Inferno RX) → S24_LE (ALC221 playback)
+pcm.aux_rx_out {
+    type plug
+    slave {
+        pcm "inferno_aux_rx"
+        format S24_LE
+        rate 48000
+    }
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# OPTION A — single bidirectional instance (test first, likely to conflict)
+#
+# If Inferno supports opening the same device in both directions simultaneously
+# (one RDWR open or two separate opens for capture and playback), replace the
+# two instances above with this single block and adjust PROCESS_ID/ALT_PORT.
+#
+# pcm.inferno_aux {
+#     type inferno
+#     NAME "AUX"
+#     BIND_IP enp1s0
+#     SAMPLE_RATE 48000
+#     PROCESS_ID 2
+#     ALT_PORT 6004
+#     RX_CHANNELS 2
+#     TX_CHANNELS 2
+#     TX_LATENCY_NS 10000000
+#     RX_LATENCY_NS 10000000
+#     CLOCK_PATH /tmp/ptp-usrvclock
+#     DEVICE_ID 9c8e99eefa060001
+# }
+# ─────────────────────────────────────────────────────────────────────────────

@@ -1,0 +1,21 @@
+[Unit]
+Description=Inferno AUX RX Keepalive — holds Dante RX path open when idle
+Documentation=https://gitlab.com/lumifaza/inferno
+After=statime-inferno.service
+After=inferno-aux-rx.service
+# Only needed when inferno-aux-rx.service is NOT running.
+# Start this when the RX bridge is stopped to prevent Dante Controller from
+# marking the receiver as offline. Stop it before starting the RX bridge.
+Conflicts=inferno-aux-rx.service
+
+[Service]
+# Holds inferno_aux_rx open by capturing and discarding audio (S32_LE @ 48kHz).
+# inferno_aux_rx is RX-only (capture direction) — arecord to /dev/null keeps the
+# Dante subscription active. aux_rx_out plug only works in playback direction, so
+# we capture directly from inferno_aux_rx instead.
+ExecStart=arecord -D inferno_aux_rx -f S32_LE -r 48000 -c 2 /dev/null
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

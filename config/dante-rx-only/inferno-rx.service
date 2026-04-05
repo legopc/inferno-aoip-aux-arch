@@ -1,0 +1,28 @@
+[Unit]
+Description=Inferno Dante RX to Analog Out (dante-doos)
+Documentation=https://gitlab.com/lumifaza/inferno
+After=default.target
+
+[Service]
+ExecStartPre=/bin/sh -c 'until [ -S /tmp/ptp-usrvclock ]; do echo "waiting for PTP socket..."; sleep 1; done'
+ExecStartPre=/bin/sleep 10
+
+# alsaloop replaces the arecord|aplay pipe. It reads from the Inferno RX device
+# and writes to the ALC221 hardware output in tight 10ms periods, keeping
+# end-to-end pipeline latency close to the Dante receive latency setting.
+# -t 10000 = 10ms transfer time (matches Dante Controller latency setting)
+# Sync type SAMPLERATE compensates for clock drift between inferno_rx and plughw:2,0.
+ExecStart=/usr/bin/alsaloop \
+  -C inferno_rx \
+  -P plughw:2,0 \
+  -r 48000 \
+  -f S32_LE \
+  -c 2 \
+  -t 10000
+
+Restart=always
+RestartSec=3
+TimeoutStopSec=5
+
+[Install]
+WantedBy=default.target

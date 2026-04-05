@@ -1,0 +1,15 @@
+[Unit]
+Description=Restore ALC221 ALSA mixer state
+# Must run before inferno-rx opens the ALSA device so the correct
+# output level is already set when audio starts flowing.
+Before=inferno-rx.service
+DefaultDependencies=no
+
+[Service]
+Type=oneshot
+# %h expands to the user's home directory — no sudo required.
+ExecStart=/usr/bin/alsactl -f %h/.config/asound.state restore 2
+RemainAfterExit=yes
+
+[Install]
+WantedBy=default.target
